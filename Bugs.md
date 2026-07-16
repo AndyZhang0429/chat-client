@@ -9,3 +9,13 @@
 **Solution**
 
 Added line `cmake_policy(SET CMP0074 NEW)` at the beginning of `CMakeLists.txt` .
+
+## #2 Dangerous `clean.bat`
+
+**Problem**
+
+`clean.bat` cleans everything.
+
+**Solution**
+
+Added line `cd build` at the beginning of `clean.bat` .
