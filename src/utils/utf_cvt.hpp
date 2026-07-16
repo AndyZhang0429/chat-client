@@ -1,6 +1,9 @@
 #ifndef __UTF_CVT_HPP
 #define __UTF_CVT_HPP
 
+#include <string>
+#include <cstddef>
+
 std::string cvt_u16_u8(std::wstring ws) {
     uint32_t tmp;
     std::string ret;

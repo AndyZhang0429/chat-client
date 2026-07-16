@@ -25,3 +25,20 @@ Added line `cd build` at the beginning of `clean.bat` .
 **Problem**
 
 client IP is hardcoded.
+
+## #4 Missing Includes in `utf_cvt.hpp`
+
+**Problem**
+
+Missing Includes in `utf_cvt.hpp` for `std` libs.
+
+**Solution**
+
+Added
+
+```cpp
+#include <string>
+#include <cstddef>
+```
+
+at the beginning of `utf_cvt.hpp` .
