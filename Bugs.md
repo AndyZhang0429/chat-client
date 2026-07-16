@@ -19,3 +19,9 @@ Added line `cmake_policy(SET CMP0074 NEW)` at the beginning of `CMakeLists.txt` 
 **Solution**
 
 Added line `cd build` at the beginning of `clean.bat` .
+
+## #3 Hardcoded IP
+
+**Problem**
+
+client IP is hardcoded.
