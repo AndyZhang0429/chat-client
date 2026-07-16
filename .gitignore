@@ -1,3 +1,5 @@
 *.exe
 *.log
 build/
+.vscode/
+.git/
