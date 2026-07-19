@@ -7,19 +7,33 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "utf_cvt.hpp"
+
+extern std::ofstream logger;
 
 namespace json {
     class basic_object {
         public:
             basic_object() = default;
             basic_object(const basic_object& other) = default;
-            virtual ~basic_object() = 0;
             virtual bool is_string() const = 0;
             virtual bool is_number() const = 0;
             virtual bool is_dict() const = 0;
             virtual bool is_list() const = 0;
+            virtual bool is_bool() const = 0;
+            virtual bool is_null() const = 0;
+            virtual basic_object* clone() const = 0;
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const = 0; // If not use_ascii, output utf-8. No \n at back
+            virtual ~basic_object() {};
     };
-    basic_object* try_parse(std::string);
+    bool is_visible_string(const std::string &s) {
+        for(const char &c : s){
+            if(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b') ;
+            else return false;
+        }
+        return true;
+    }
+    basic_object* try_parse(const std::string &, size_t &&); // When parsing, stop at the last parsed character but not the next.
     class string : public basic_object {
         public:
             string() = default;
@@ -28,21 +42,98 @@ namespace json {
             virtual bool is_number() const override {return false;};
             virtual bool is_dict() const override {return false;};
             virtual bool is_list() const override {return false;};
+            virtual bool is_bool() const override {return false;};
+            virtual bool is_null() const override {return false;};
+            virtual string* clone() const override {return new string(*this);};
+            string& operator= (const string &other) = default;
             virtual std::string getObject() const {return obj;};
-            string(const std::string &s) { // parse...
+            string(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
+                bool trans = false;
+                size_t rest_utf_16_c = 0;
+                wchar_t twc;
+                std::wstring tmp;
                 obj.clear();
-                for(char c : s) {
-                    if(!started && (c == ' ' || c == '\t' || c=='\n')) ;
-                    else if(!started && c=='\"') started = true;
+                while(pos < s.length()) {
+                    char c = s[pos];
+                    if(!started && (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b')) ;
+                    else if(!started && c == '\"') started = true;
                     else if(!started) throw std::runtime_error("Invalid Json String! ");
-                    else if(c=='\"') started = false;
-                    else obj.push_back(c);
+                    else if(rest_utf_16_c) {
+                        twc <<= 4;
+                        if('0' <= c && c <= '9') twc += c - '0';
+                        else if('a' <= c && c >= 'f') twc += c - 'a' + 10;
+                        else if('A' <= c && c >= 'F') twc += c - 'A' + 10;
+                        else throw std::runtime_error("Invalid Json String! ");
+                        if(!(--rest_utf_16_c)) tmp += twc;
+                    } else if(!trans && c == '\\') trans = true;
+                    else if(trans && c == '\"') {
+                        tmp.push_back(c);
+                        trans = false;
+                    } else if(trans && c == '\\') {
+                        tmp.push_back(c);
+                        trans = false;
+                    } else if(trans && c == 't') {
+                        tmp.push_back('\t');
+                        trans = false;
+                    } else if(trans && c == 'r') {
+                        tmp.push_back('\r');
+                        trans = false;
+                    } else if(trans && c == 'n') {
+                        tmp.push_back('\n');
+                        trans = false;
+                    } else if(trans && c == 'b') {
+                        tmp.push_back('\b');
+                        trans = false;
+                    } else if(trans && c == 'u') {
+                        rest_utf_16_c = 4;
+                        twc = 0;
+                        trans = false;
+                    } else if(!trans && c == '\"') break;
+                    else tmp.push_back(c);
+                    ++pos;
                 }
+                obj = cvt_u16_u8(tmp);
+            }
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
+                if(use_ascii) return serialize_ascii();
+                else return serialize_u8();
             }
             ~string() = default;
         private:
             std::string obj;
+            std::string serialize_u8() const {
+                std::string ret;
+                for(char c : obj) {
+                    if(c == '\\') ret += "\\\\";
+                    else if(c == '\"') ret += "\\\"";
+                    else if(c == '\t') ret += "\\t";
+                    else if(c == '\r') ret += "\\r";
+                    else if(c == '\n') ret += "\\n";
+                    else if(c == '\b') ret += "\\b";
+                    else ret += c;
+                }
+                return '\"' + ret + '\"';
+            }
+            std::string serialize_ascii() const {
+                std::string ret;
+                std::wstring wobj = cvt_u8_u16(obj);
+                for(wchar_t wc : wobj) {
+                    if(wc == '\\') ret += "\\\\";
+                    else if(wc == '\"') ret += "\\\"";
+                    else if(wc == '\t') ret += "\\t";
+                    else if(wc == '\r') ret += "\\r";
+                    else if(wc == '\n') ret += "\\n";
+                    else if(wc == '\b') ret += "\\b";
+                    else if(wc >= 128) {
+                        std::ostringstream ss;
+                        ss << std::hex << static_cast<unsigned short>(wc);
+                        ret += "\\u" + ss.str();
+                    }
+                    else ret += wc;
+                }
+                return '\"' + ret + '\"';
+            }
     };
     class number : public basic_object {
         public:
@@ -52,10 +143,24 @@ namespace json {
             virtual bool is_number() const override {return true;};
             virtual bool is_dict() const override {return false;};
             virtual bool is_list() const override {return false;};
-            number(const std::string &s) { // parse...
+            virtual bool is_bool() const override {return false;};
+            virtual bool is_null() const override {return false;};
+            virtual number* clone() const override {return new number(*this);};
+            number& operator= (const number &other) = default;
+            number(const std::string &s, size_t &&pos = 0) { // parse...
                 std::istringstream ss(s);
+                ss.seekg(pos);
                 ss >> obj;
                 if(ss.fail()) throw std::runtime_error("Invalid Json String! ");
+                pos = static_cast<size_t>(ss.tellg()) - 1;
+            }
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
+                std::ostringstream ss;
+                if(std::isnan(obj)) throw std::runtime_error("NaN cannot be serialized! ");
+                else if(std::isinf(obj)) throw std::runtime_error("Inf cannot be serialized! ");
+                ss << obj;
+                if(ss.bad()) throw std::runtime_error("Error when transfering double to string! ");
+                return ss.str();
             }
             ~number() = default;
         private:
@@ -64,113 +169,237 @@ namespace json {
     class dict : public basic_object {
         public:
             dict() = default;
-            dict(const dict &other) = default;
+            dict(const dict &other) {operator=(other);};
             virtual bool is_string() const override {return false;};
             virtual bool is_number() const override {return false;};
             virtual bool is_dict() const override {return true;};
             virtual bool is_list() const override {return false;};
-            dict(const std::string &s) { // parse...
+            virtual bool is_bool() const override {return false;};
+            virtual bool is_null() const override {return false;};
+            virtual dict* clone() const override {return new dict(*this);};
+            dict& operator= (const dict &other) {
+                for(std::pair<string*, basic_object*> kv_pair : other.obj) {
+                    obj[kv_pair.first->clone()] = kv_pair.second->clone();
+                }
+                return *this;
+            };
+            dict(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool is_key = true;
-                bool in_string = true;
-                size_t cnt_quo_marks = 0;
-                std::string tmp;
-                basic_object* key;
-                std::stack<char> br;
+                string* key = nullptr;
+                basic_object* value = nullptr;
                 obj.clear();
-                for(char c : s) {
-                    if(!started && (c == ' ' || c == '\t' || c=='\n')) ;
-                    else if(!started && c=='{') started = true;
+                while(pos < s.length()) {
+                    char c = s[pos];
+                    if(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b') ;
+                    else if(!started && c == '{') started = true;
                     else if(!started) throw std::runtime_error("Invalid Json String! ");
-                    else if(c=='}') started = false;
-                    else if(is_key && cnt_quo_marks >= 2 && c==':') {
+                    else if(c == '}') {
+                        if(!is_key) {
+                            if(value == nullptr) throw std::runtime_error("Invalid Json String! ");
+                            obj[key] = value;
+                            value = nullptr;
+                            key = nullptr;
+                            is_key = true;
+                        } else if(key != nullptr) throw std::runtime_error("Invalid Json String! ");
+                        started = false;
+                        break;
+                    } else if(is_key && c == ':') {
+                        if(key == nullptr) throw std::runtime_error("Invalid Json String! ");
                         is_key = false;
-                        if(cnt_quo_marks != 2) throw std::runtime_error("Invalid Json String! ");
-                        key = try_parse(tmp);
                     } else if(is_key) {
-                        tmp += c;
-                        if(c == '\"') ++cnt_quo_marks;
-                    } else if(!is_key && br.empty() && !in_string && c==',') {
-                        is_key = true;
-                        obj[key] = try_parse(tmp);
+                        if(key != nullptr) throw std::runtime_error("Invalid Json String! ");
+                        key = new string(s, std::move(pos));
+                    } else if(!is_key && c == ',') {
+                        if(value == nullptr) throw std::runtime_error("Invalid Json String! ");
+                        obj[key] = value;
+                        value = nullptr;
                         key = nullptr;
-                    } else {
-                        tmp += c;
-                        if (c == '\"') {
-                            in_string = !in_string;
-                        } else if(!in_string) {
-                            if(c == '(' || c == '[' || c == '{') br.push(c);
-                            else if(c == ')') {
-                                    if(br.top() == '(') br.pop();
-                                    else throw std::runtime_error("Invalid Json String! ");
-                            } else if(c == ']') {
-                                    if(br.top() == '[') br.pop();
-                                    else throw std::runtime_error("Invalid Json String! ");
-                            } else if(c == '}') {
-                                    if(br.top() == '{') br.pop();
-                                    else throw std::runtime_error("Invalid Json String! ");
-                            }
-                        }
+                        is_key = true;
+                    } else if(!is_key) {
+                        if(value != nullptr) throw std::runtime_error("Invalid Json String! ");
+                        value = try_parse(s, std::move(pos));
                     }
+                    ++pos;
                 }
             }
-            ~dict() = default;
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
+                std::string ret;
+                for(std::pair<string*, basic_object*> kv_pair : obj) {
+                    std::string tmp = kv_pair.first->serialize(indent, use_ascii) + " : " + kv_pair.second->serialize(indent, use_ascii) + ",\n";
+                    bool start_line = true;
+                    for(char c : tmp) {
+                        if(start_line) for(size_t i = 0; i < indent; i++) ret += ' ';
+                        if(c == '\n') start_line = true;
+                        else start_line = false;
+                        ret += c;
+                    }
+                }
+                if(obj.size()) ret.erase(ret.find_last_of(","), 1);
+                return "{\n" + ret + "}";
+            }
+            ~dict() {
+                for(std::pair<string*, basic_object*> kv_pair : obj) {
+                    if(kv_pair.first != nullptr) delete kv_pair.first;
+                    if(kv_pair.second != nullptr) delete kv_pair.second;
+                }
+            }
         private:
-            std::map<basic_object*, basic_object*> obj;
+            std::map<string*, basic_object*> obj;
     };
     class list : public basic_object {
         public:
             list() = default;
-            list(const list &other) = default;
-            ~list() = default;
+            list(const list &other) {operator=(other);};
             virtual bool is_string() const override {return false;};
             virtual bool is_number() const override {return false;};
             virtual bool is_dict() const override {return false;};
             virtual bool is_list() const override {return true;};
-            list(const std::string &s) { // parse...
+            virtual bool is_bool() const override {return false;};
+            virtual bool is_null() const override {return false;};
+            virtual list* clone() const override {return new list(*this);};
+            list& operator= (const list &other) {
+                for(basic_object* item : other.obj) {
+                    obj.push_back(item->clone());
+                }
+                return *this;
+            }
+            list(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
-                bool in_string = true;
-                std::string tmp;
-                std::stack<char> br;
+                basic_object* item = nullptr;
                 obj.clear();
-                for(char c : s) {
-                    if(!started && (c == ' ' || c == '\t' || c=='\n')) ;
-                    else if(!started && c=='[') started = true;
+                while(pos < s.length()) { // This is just copy ...
+                    char c = s[pos];
+                    if(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b') ;
+                    else if(!started && c == '[') started = true;
                     else if(!started) throw std::runtime_error("Invalid Json String! ");
-                    else if(c==']') started = false;
-                    else if(br.empty() && !in_string && c==',') {
-                        obj.push_back(try_parse(tmp));
-                    } else {
-                        tmp += c;
-                        if (c == '\"') {
-                            in_string = !in_string;
-                        } else if(!in_string) {
-                            if(c == '(' || c == '[' || c == '{') br.push(c);
-                            else if(c == ')') {
-                                    if(br.top() == '(') br.pop();
-                                    else throw std::runtime_error("Invalid Json String! ");
-                            } else if(c == ']') {
-                                    if(br.top() == '[') br.pop();
-                                    else throw std::runtime_error("Invalid Json String! ");
-                            } else if(c == '}') {
-                                    if(br.top() == '{') br.pop();
-                                    else throw std::runtime_error("Invalid Json String! ");
-                            }
+                    else if(c == ']') {
+                        if(item != nullptr) {
+                            obj.push_back(item);
+                            item = nullptr;
                         }
+                        started = false;
+                        break;
+                    } else if(c == ',') {
+                        if(item == nullptr) throw std::runtime_error("Invalid Json String! ");
+                        obj.push_back(item);
+                        item = nullptr;
+                    } else {
+                        item = try_parse(s, std::move(pos));
                     }
+                    ++pos;
+                }
+            }
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
+                std::string ret;
+                for(basic_object* item : obj) {
+                    std::string tmp = item->serialize(indent, use_ascii) + ",\n";
+                    bool start_line = true;
+                    for(char c : tmp) {
+                        if(start_line) for(size_t i = 0; i < indent; i++) ret += ' ';
+                        if(c == '\n') start_line = true;
+                        else start_line = false;
+                        ret += c;
+                    }
+                }
+                if(obj.size()) ret.erase(ret.find_last_of(","), 1);
+                return "[\n" + ret + "]";
+            }
+            ~list() {
+                for(basic_object* item : obj) {
+                    if(item != nullptr) delete item;
                 }
             }
         private:
             std::vector<basic_object*> obj;
     };
-    basic_object* try_parse(std::string s) {
-        for(char c : s) {
-            if(c == ' ' || c == '\t' || c=='\n') ;
-            else if(c == '{') return new dict(s);
-            else if(c == '[') return new list(s);
-            else if(c == '\"') return new string(s);
-            else return new number(s);
+    class binary_val : public basic_object {
+        public:
+            binary_val() = default;
+            binary_val(const binary_val &other) = default;
+            virtual bool is_string() const override {return false;};
+            virtual bool is_number() const override {return false;};
+            virtual bool is_dict() const override {return false;};
+            virtual bool is_list() const override {return false;};
+            virtual bool is_bool() const override {return true;};
+            virtual bool is_null() const override {return false;};
+            virtual bool getObject() const {return obj;};
+            virtual binary_val* clone() const override {return new binary_val(*this);};
+            binary_val& operator= (const binary_val &other) = default;
+            binary_val(const std::string &s, size_t &&pos = 0) { // parse...
+                bool started = false;
+                bool ended = false;
+                std::string tmp;
+                while(pos < s.length()) {
+                    char c = s[pos];
+                    if(!started && (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b')) ;
+                    else if(started && !ended && (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b')) ended = true;
+                    else if(ended) throw std::runtime_error("Invalid Json String! ");
+                    else tmp.push_back(c);
+                    if(tmp == "true") { // parsed
+                        obj = true;
+                        return;
+                    }else if(tmp == "false") { // parsed
+                        obj = false;
+                        return;
+                    }
+                    ++pos;
+                }
+                throw std::runtime_error("Invalid Json String! ");
+            }
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
+                if(obj) return "true";
+                else return "false";
+            }
+            ~binary_val() = default;
+        private:
+            bool obj;
+    };
+    class null : public basic_object {
+        public:
+            null() = default;
+            null(const null &other) = default;
+            virtual bool is_string() const override {return false;};
+            virtual bool is_number() const override {return false;};
+            virtual bool is_dict() const override {return false;};
+            virtual bool is_list() const override {return false;};
+            virtual bool is_bool() const override {return false;};
+            virtual bool is_null() const override {return true;};
+            virtual null* clone() const override {return new null(*this);};
+            null& operator= (const null &other) = default;
+            null(const std::string &s, size_t &&pos = 0) { // parse...
+                bool started = false;
+                bool ended = false;
+                std::string tmp;
+                while(pos < s.length()) {
+                    char c = s[pos];
+                    if(!started && (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b')) ;
+                    else if(started && !ended && (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b')) ended = true;
+                    else if(ended) throw std::runtime_error("Invalid Json String! ");
+                    else tmp.push_back(c);
+                    if(tmp == "null") return;  // parsed
+                    ++pos;
+                }
+                throw std::runtime_error("Invalid Json String! ");
+            }
+            virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
+                return "null";
+            }
+            ~null() = default;
+    };
+    basic_object* try_parse(const std::string &s, size_t &&pos = 0) {
+        while(pos < s.length()) {
+            char c  = s[pos];
+            if(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b') ;
+            else if(c == '{') return new dict(s, std::move(pos));
+            else if(c == '[') return new list(s, std::move(pos));
+            else if(c == '\"') return new string(s, std::move(pos));
+            else if(c == 't' || c == 'f') return new binary_val(s, std::move(pos));
+            else if(c == 'n') return new null(s, std::move(pos));
+            else return new number(s, std::move(pos));
+            ++pos;
         }
+        throw std::runtime_error("Invalid Json String! ");
     }
 }
 

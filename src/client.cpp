@@ -1,6 +1,7 @@
 #include <mutex>
 #include <queue>
 #include <string>
+#include <filesystem>
 #include <fstream>
 #include <chrono>
 #include <boost/asio.hpp>
@@ -13,6 +14,7 @@
 #include <boost/process/v1.hpp>
 #include <boost/process/v1/windows.hpp>
 #include "utils/utf_cvt.hpp"
+#include "utils/json_parse.hpp"
 
 using byte = unsigned char; 
 
@@ -30,6 +32,10 @@ std::ofstream logger("client_log"
     )
     + ".log"
 );
+
+const char settings_route[] = "settings.json";
+std::string settings;
+json::dict settings_json;
 
 struct info{
     char type; // G:get S:send N:set_name
@@ -180,6 +186,8 @@ void client_thread()
  
     // Step 8. Socket 关闭退出
     ptrCurSock->close();
+
+    logger << "xxxx Sock Closed." << std::endl;
 }
 
 #ifdef __WIN32
@@ -287,13 +295,40 @@ void message_show() {
 }
 #endif
 
+void init() {
+    if(!std::filesystem::exists(settings_route)) {
+        fclose(fopen(settings_route,"w"));
+    }
+    FILE* settings_file = fopen(settings_route, "r");
+    char buf[1028];
+    while(size_t read = fread(buf, 1, 1024, settings_file)) settings.append(buf, buf + read);
+    fclose(settings_file);
+    size_t pos = 0;
+    try{
+        settings_json = json::dict(settings, std::move(pos));
+    } catch (const std::runtime_error &e) {
+        logger << "Error when parsing settings.json (" << e.what() << ") at char "<< pos << ". Using {} instead. " << std::endl;
+        settings_json = json::dict();
+    }
+}
+
+void destroy() {
+    logger << "Quiting ... " << std::endl;
+    std::string serialized;
+    serialized = settings_json.serialize();
+    FILE* settings_file = fopen(settings_route, "w");
+    fwrite(serialized.c_str(), 1, serialized.length(), settings_file);
+    fclose(settings_file);
+    logger << "The Program Successfully Quited. " << std::endl;
+}
+
 int main(){
-    boost::thread ct(client_thread);
-    boost::thread wot(window_opener);
-    // boost::thread mst(message_show);
-    wot.detach();
-    ct.detach();
-    // mst.detach();
-    message_show();
+    init();
+    // boost::thread ct(client_thread);
+    // boost::thread wot(window_opener);
+    // message_show();
+    // wot.join();
+    // ct.join();
+    destroy();
     return 0;
 }
