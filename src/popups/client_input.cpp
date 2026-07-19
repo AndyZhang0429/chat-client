@@ -6,7 +6,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
-#include "utils/utf_cvt.hpp"
+#include "../utils/utf_cvt.hpp"
 
 void enableAnsi() {         // windows only
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);

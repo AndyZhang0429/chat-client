@@ -17,37 +17,10 @@ namespace sha256 {
         0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
         0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
     };
-    std::string hex_of(std::vector<byte> bytes, bool capital = false) {
-        std::string ret;
-        for(byte b : bytes) {
-            byte lo = b & 0xF;
-            byte hi = b >> 4;
-            if(hi > 9) ret += capital ? 'A' + hi - 10 : 'a' + hi - 10;
-            else ret += '0' + hi;
-            if(lo > 9) ret += capital ? 'A' + lo  - 10: 'a' + lo - 10;
-            else ret += '0' + lo;
-        }
-        return ret;
-    }
-    std::string hex_of(std::string s, bool capital = false) {
-        std::string ret;
-        for(char c : s) {
-            byte b = static_cast<byte>(c);
-            byte lo = b & 0xF;
-            byte hi = b >> 4;
-            if(hi > 9) ret += capital ? 'A' + hi - 10 : 'a' + hi - 10;
-            else ret += '0' + hi;
-            if(lo > 9) ret += capital ? 'A' + lo - 10 : 'a' + lo - 10;
-            else ret += '0' + lo;
-        }
-        return ret;
-    }
-    std::string bytes_to_string(std::vector<byte> bytes) {
-        return std::string(bytes.begin(), bytes.end());
-    }
-    std::vector<byte> string_to_byte(std::string bytes) {
-        return std::vector<byte>(bytes.begin(), bytes.end());
-    }
+    std::string hex_of(std::vector<byte> bytes, bool capital = false);
+    std::string hex_of(std::string s, bool capital = false);
+    std::string bytes_to_string(std::vector<byte> bytes);
+    std::vector<byte> string_to_byte(std::string bytes);
     class sha256 {
         public:
             sha256() = default;

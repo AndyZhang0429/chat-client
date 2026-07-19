@@ -1,6 +1,7 @@
 #ifndef __JSON_PARSE_HPP
 #define __JSON_PARSE_HPP
 
+#include <cmath>
 #include <map>
 #include <sstream>
 #include <stack>
@@ -8,6 +9,8 @@
 #include <string>
 #include <vector>
 #include "utf_cvt.hpp"
+
+// all the functions in class are all inline.
 
 namespace json {
     class basic_object {
@@ -24,13 +27,7 @@ namespace json {
             virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const = 0; // If not use_ascii, output utf-8. No \n at back
             virtual ~basic_object() {};
     };
-    bool is_visible_string(const std::string &s) {
-        for(const char &c : s){
-            if(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b') ;
-            else return false;
-        }
-        return true;
-    }
+    bool is_visible_string(const std::string &s);
     basic_object* try_parse(const std::string &, size_t &&); // When parsing, stop at the last parsed character but not the next.
     class string : public basic_object {
         public:
@@ -403,20 +400,6 @@ namespace json {
             }
             ~null() = default;
     };
-    basic_object* try_parse(const std::string &s, size_t &&pos = 0) {
-        while(pos < s.length()) {
-            char c  = s[pos];
-            if(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\b') ;
-            else if(c == '{') return new dict(s, std::move(pos));
-            else if(c == '[') return new list(s, std::move(pos));
-            else if(c == '\"') return new string(s, std::move(pos));
-            else if(c == 't' || c == 'f') return new binary_val(s, std::move(pos));
-            else if(c == 'n') return new null(s, std::move(pos));
-            else return new number(s, std::move(pos));
-            ++pos;
-        }
-        throw std::runtime_error("Invalid Json String! ");
-    }
 }
 
 #endif // __JSON_PARSE_HPP

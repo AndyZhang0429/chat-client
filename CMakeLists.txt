@@ -7,20 +7,45 @@ project(ChatClient VERSION 0.1.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# executables
+add_executable(
+    client 
+    src/client/client.cpp
+    src/client/client_vars.cpp
+    src/client/client_init.cpp
+    src/client/client_destroy.cpp
+    src/client/client_connector.cpp
+    src/client/client_message_show.cpp
+    src/client/client_window_opener.cpp
+)
+add_executable(client_input src/popups/client_input.cpp)
+add_executable(server src/server/server.cpp)
+
+# local libs
+add_library(json_parse STATIC src/utils/json_parse.cpp)
+add_library(sha256 STATIC src/utils/sha256.cpp)
+add_library(utf_cvt STATIC src/utils/utf_cvt.cpp)
+
+target_link_libraries(client json_parse sha256 utf_cvt)
+target_link_libraries(client_input utf_cvt)
+
+# includes
 find_package(Boost 1.89.0 REQUIRED CONFIG COMPONENTS atomic filesystem thread)
 if(Boost_FOUND)
-    add_executable(client src/client.cpp)
-    add_executable(client_input src/client_input.cpp)
-    add_executable(server src/server.cpp)
     target_include_directories(client PRIVATE ${Boost_INCLUDE_DIRS})
     target_include_directories(server PRIVATE ${Boost_INCLUDE_DIRS})
-    if(WIN32)
-        target_link_libraries(client ${Boost_LIBRARIES} ws2_32)
-        target_link_libraries(client_input ${Boost_LIBRARIES})
-        target_link_libraries(server ${Boost_LIBRARIES} ws2_32 mswsock)
-    else()
-        message(FATAL_ERROR "The Project Can Be Only Built On Windows! ")
-    endif()
 else()
     message(FATAL_ERROR "Boost NOT Found! ")
+endif()
+
+# thrid-party libs
+target_link_libraries(client ${Boost_LIBRARIES})
+target_link_libraries(client_input ${Boost_LIBRARIES})
+target_link_libraries(server ${Boost_LIBRARIES})
+
+if(WIN32)
+    target_link_libraries(client ws2_32)
+    target_link_libraries(server ws2_32 mswsock)
+else()
+    message(FATAL_ERROR "The Project Can Be Only Built On Windows! ")
 endif()
