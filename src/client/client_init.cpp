@@ -27,6 +27,7 @@ void init() {
         server_ip = ip_obj->getObject();
     } else {
         server_ip = "127.0.0.1";
+        settings_json.setItem(json::string().setObject("server_ip"), &(new json::string())->setObject(server_ip));
     }
     if(settings_json.haveItem(json::string().setObject("server_port"))) {
         json::string* port_obj_string = reinterpret_cast<json::string*>(settings_json.getItem(json::string().setObject("server_port")));
@@ -36,6 +37,7 @@ void init() {
         else throw("Server IP must be a string or a number! ");
     } else {
         server_port = "9826";
+        settings_json.setItem(json::string().setObject("server_port"), &(new json::string())->setObject(server_port));
     }
     logger << "Configured server is at " << server_ip << ":" << server_port << ". " << std::endl;
 }

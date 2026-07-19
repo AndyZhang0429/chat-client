@@ -33,22 +33,22 @@ namespace json {
         public:
             string() = default;
             string(const string &other) = default;
-            virtual bool is_string() const override {return true;};
-            virtual bool is_number() const override {return false;};
-            virtual bool is_dict() const override {return false;};
-            virtual bool is_list() const override {return false;};
-            virtual bool is_bool() const override {return false;};
-            virtual bool is_null() const override {return false;};
-            virtual string* clone() const override {return new string(*this);};
+            virtual bool is_string() const override {return true;}
+            virtual bool is_number() const override {return false;}
+            virtual bool is_dict() const override {return false;}
+            virtual bool is_list() const override {return false;}
+            virtual bool is_bool() const override {return false;}
+            virtual bool is_null() const override {return false;}
+            virtual string* clone() const override {return new string(*this);}
             string& operator= (const string &other) = default;
-            virtual std::string& getObject() {return obj;};
-            virtual string& setObject(std::string s) {obj = s; return *this;};
-            bool operator== (const string &other) const {return obj == other.obj;};
-            bool operator!= (const string &other) const {return obj != other.obj;};
-            bool operator< (const string &other) const {return obj < other.obj;};
-            bool operator> (const string &other) const {return obj > other.obj;};
-            bool operator<= (const string &other) const {return obj <= other.obj;};
-            bool operator>= (const string &other) const {return obj >= other.obj;};
+            virtual std::string& getObject() {return obj;}
+            virtual string& setObject(std::string s) {obj = s; return *this;}
+            bool operator== (const string &other) const {return obj == other.obj;}
+            bool operator!= (const string &other) const {return obj != other.obj;}
+            bool operator< (const string &other) const {return obj < other.obj;}
+            bool operator> (const string &other) const {return obj > other.obj;}
+            bool operator<= (const string &other) const {return obj <= other.obj;}
+            bool operator>= (const string &other) const {return obj >= other.obj;}
             string(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool trans = false;
@@ -141,16 +141,16 @@ namespace json {
         public:
             number() = default;
             number(const number &other) = default;
-            virtual bool is_string() const override {return false;};
-            virtual bool is_number() const override {return true;};
-            virtual bool is_dict() const override {return false;};
-            virtual bool is_list() const override {return false;};
-            virtual bool is_bool() const override {return false;};
-            virtual bool is_null() const override {return false;};
-            virtual number* clone() const override {return new number(*this);};
+            virtual bool is_string() const override {return false;}
+            virtual bool is_number() const override {return true;}
+            virtual bool is_dict() const override {return false;}
+            virtual bool is_list() const override {return false;}
+            virtual bool is_bool() const override {return false;}
+            virtual bool is_null() const override {return false;}
+            virtual number* clone() const override {return new number(*this);}
             number& operator= (const number &other) = default;
-            virtual double& getObject() {return obj;};
-            virtual number& setObject(double num) {obj = num; return *this;};
+            virtual double& getObject() {return obj;}
+            virtual number& setObject(double num) {obj = num; return *this;}
             number(const std::string &s, size_t &&pos = 0) { // parse...
                 std::istringstream ss(s);
                 ss.seekg(pos);
@@ -174,24 +174,27 @@ namespace json {
         public:
             dict() = default;
             dict(const dict &other) {operator=(other);};
-            virtual bool is_string() const override {return false;};
-            virtual bool is_number() const override {return false;};
-            virtual bool is_dict() const override {return true;};
-            virtual bool is_list() const override {return false;};
-            virtual bool is_bool() const override {return false;};
-            virtual bool is_null() const override {return false;};
-            virtual dict* clone() const override {return new dict(*this);};
+            virtual bool is_string() const override {return false;}
+            virtual bool is_number() const override {return false;}
+            virtual bool is_dict() const override {return true;}
+            virtual bool is_list() const override {return false;}
+            virtual bool is_bool() const override {return false;}
+            virtual bool is_null() const override {return false;}
+            virtual dict* clone() const override {return new dict(*this);}
             dict& operator= (const dict &other) {
                 for(std::pair<string, basic_object*> kv_pair : other.obj) {
                     obj[kv_pair.first] = kv_pair.second->clone();
                 }
                 return *this;
-            };
-            virtual std::map<string, basic_object*> getItems() const {return obj;};
-            virtual void setItems(std::map<string, basic_object*> items) {obj = items;};
-            virtual bool haveItem(const string& key) {return obj.count(key);};
-            virtual basic_object* getItem(const string& key) {return obj[key];};
-            virtual void setItem(const string& key, basic_object* value) {obj[key] = value;};
+            }
+            virtual std::map<string, basic_object*> getItems() const {return obj;}
+            virtual void setItems(std::map<string, basic_object*> items) {obj = items;}
+            virtual bool haveItem(const string& key) {return obj.count(key);}
+            virtual basic_object* getItem(const string& key) {return obj[key];}
+            virtual void setItem(const string& key, basic_object* value) {
+                if(obj.count(key)) delete obj[key];
+                obj[key] = value;
+            }
             dict(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool is_key = true;
@@ -262,22 +265,22 @@ namespace json {
     class list : public basic_object {
         public:
             list() = default;
-            list(const list &other) {operator=(other);};
-            virtual bool is_string() const override {return false;};
-            virtual bool is_number() const override {return false;};
-            virtual bool is_dict() const override {return false;};
-            virtual bool is_list() const override {return true;};
-            virtual bool is_bool() const override {return false;};
-            virtual bool is_null() const override {return false;};
-            virtual list* clone() const override {return new list(*this);};
+            list(const list &other) {operator=(other);}
+            virtual bool is_string() const override {return false;}
+            virtual bool is_number() const override {return false;}
+            virtual bool is_dict() const override {return false;}
+            virtual bool is_list() const override {return true;}
+            virtual bool is_bool() const override {return false;}
+            virtual bool is_null() const override {return false;}
+            virtual list* clone() const override {return new list(*this);}
             list& operator= (const list &other) {
                 for(basic_object* item : other.obj) {
                     obj.push_back(item->clone());
                 }
                 return *this;
             }
-            virtual std::vector<basic_object*> getItems() const {return obj;};
-            virtual void setItems(std::vector<basic_object*> items) {obj = items;};
+            virtual std::vector<basic_object*> getItems() const {return obj;}
+            virtual void setItems(std::vector<basic_object*> items) {obj = items;}
             list(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 basic_object* item = nullptr;
@@ -331,17 +334,17 @@ namespace json {
         public:
             binary_val() = default;
             binary_val(const binary_val &other) = default;
-            virtual bool is_string() const override {return false;};
-            virtual bool is_number() const override {return false;};
-            virtual bool is_dict() const override {return false;};
-            virtual bool is_list() const override {return false;};
-            virtual bool is_bool() const override {return true;};
-            virtual bool is_null() const override {return false;};
-            virtual bool getObject() const {return obj;};
-            virtual binary_val* clone() const override {return new binary_val(*this);};
+            virtual bool is_string() const override {return false;}
+            virtual bool is_number() const override {return false;}
+            virtual bool is_dict() const override {return false;}
+            virtual bool is_list() const override {return false;}
+            virtual bool is_bool() const override {return true;}
+            virtual bool is_null() const override {return false;}
+            virtual bool getObject() const {return obj;}
+            virtual binary_val* clone() const override {return new binary_val(*this);}
             binary_val& operator= (const binary_val &other) = default;
-            virtual bool& getObject() {return obj;};
-            virtual binary_val& setObject(bool s) {obj = s; return *this;};
+            virtual bool& getObject() {return obj;}
+            virtual binary_val& setObject(bool s) {obj = s; return *this;}
             binary_val(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool ended = false;
@@ -375,13 +378,13 @@ namespace json {
         public:
             null() = default;
             null(const null &other) = default;
-            virtual bool is_string() const override {return false;};
-            virtual bool is_number() const override {return false;};
-            virtual bool is_dict() const override {return false;};
-            virtual bool is_list() const override {return false;};
-            virtual bool is_bool() const override {return false;};
-            virtual bool is_null() const override {return true;};
-            virtual null* clone() const override {return new null(*this);};
+            virtual bool is_string() const override {return false;}
+            virtual bool is_number() const override {return false;}
+            virtual bool is_dict() const override {return false;}
+            virtual bool is_list() const override {return false;}
+            virtual bool is_bool() const override {return false;}
+            virtual bool is_null() const override {return true;}
+            virtual null* clone() const override {return new null(*this);}
             null& operator= (const null &other) = default;
             null(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
