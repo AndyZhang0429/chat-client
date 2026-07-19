@@ -42,6 +42,7 @@ namespace json {
             virtual string* clone() const override {return new string(*this);};
             string& operator= (const string &other) = default;
             virtual std::string& getObject() {return obj;};
+            virtual string& setObject(std::string s) {obj = s; return *this;};
             bool operator== (const string &other) const {return obj == other.obj;};
             bool operator!= (const string &other) const {return obj != other.obj;};
             bool operator< (const string &other) const {return obj < other.obj;};
@@ -149,6 +150,7 @@ namespace json {
             virtual number* clone() const override {return new number(*this);};
             number& operator= (const number &other) = default;
             virtual double& getObject() {return obj;};
+            virtual number& setObject(double num) {obj = num; return *this;};
             number(const std::string &s, size_t &&pos = 0) { // parse...
                 std::istringstream ss(s);
                 ss.seekg(pos);
@@ -339,6 +341,7 @@ namespace json {
             virtual binary_val* clone() const override {return new binary_val(*this);};
             binary_val& operator= (const binary_val &other) = default;
             virtual bool& getObject() {return obj;};
+            virtual binary_val& setObject(bool s) {obj = s; return *this;};
             binary_val(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool ended = false;

@@ -26,6 +26,10 @@ Added line `cd build` at the beginning of `clean.bat` .
 
 client IP is hardcoded.
 
+**Solution**
+
+Added a settings.json. 
+
 ## #4 Missing Includes in `utf_cvt.hpp`
 
 **Problem**

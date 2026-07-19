@@ -37,8 +37,8 @@ void destroy();
 extern boost::atomic_bool shall_run;
 
 // connections
-extern const std::string server_ip;
-extern const std::string server_port;
+extern std::string server_ip;
+extern std::string server_port;
 
 // logs
 extern std::ofstream logger;

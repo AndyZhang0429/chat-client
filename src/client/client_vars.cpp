@@ -4,8 +4,8 @@
 boost::atomic_bool shall_run = true;
 
 // connections
-const std::string server_ip = "6.101.89.125";
-const std::string server_port = "9826";
+std::string server_ip;
+std::string server_port;
 
 // logs
 std::ofstream logger("client_log"
