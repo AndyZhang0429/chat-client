@@ -15,3 +15,8 @@
 + utf_cvt.hpp
 ```
 
+### Ver 0.1.1
+
+修复了一些小问题。
+
+增加了 `settings.json` 设置解析器。

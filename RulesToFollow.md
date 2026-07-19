@@ -22,6 +22,7 @@
   - `Bugfix X, Y, ...` (问题修正+问题号)
   - `BugReport` (记录故障)
   - `Feature` (新功能)
+  - `Adjustment` (调整)
 
   多个 `Tag` 之间用 `;` 并列。
 
