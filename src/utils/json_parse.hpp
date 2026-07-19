@@ -9,8 +9,6 @@
 #include <vector>
 #include "utf_cvt.hpp"
 
-extern std::ofstream logger;
-
 namespace json {
     class basic_object {
         public:

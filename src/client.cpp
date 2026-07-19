@@ -15,8 +15,7 @@
 #include <boost/process/v1/windows.hpp>
 #include "utils/utf_cvt.hpp"
 #include "utils/json_parse.hpp"
-
-using byte = unsigned char; 
+#include "utils/type_definitions.hpp"
 
 boost::atomic_bool shall_run = true;
 
@@ -324,11 +323,11 @@ void destroy() {
 
 int main(){
     init();
-    // boost::thread ct(client_thread);
-    // boost::thread wot(window_opener);
-    // message_show();
-    // wot.join();
-    // ct.join();
+    boost::thread ct(client_thread);
+    boost::thread wot(window_opener);
+    message_show();
+    wot.join();
+    ct.join();
     destroy();
     return 0;
 }
