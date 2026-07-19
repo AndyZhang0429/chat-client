@@ -46,7 +46,13 @@ namespace json {
             virtual bool is_null() const override {return false;};
             virtual string* clone() const override {return new string(*this);};
             string& operator= (const string &other) = default;
-            virtual std::string getObject() const {return obj;};
+            virtual std::string& getObject() {return obj;};
+            bool operator== (const string &other) const {return obj == other.obj;};
+            bool operator!= (const string &other) const {return obj != other.obj;};
+            bool operator< (const string &other) const {return obj < other.obj;};
+            bool operator> (const string &other) const {return obj > other.obj;};
+            bool operator<= (const string &other) const {return obj <= other.obj;};
+            bool operator>= (const string &other) const {return obj >= other.obj;};
             string(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool trans = false;
@@ -147,6 +153,7 @@ namespace json {
             virtual bool is_null() const override {return false;};
             virtual number* clone() const override {return new number(*this);};
             number& operator= (const number &other) = default;
+            virtual double& getObject() {return obj;};
             number(const std::string &s, size_t &&pos = 0) { // parse...
                 std::istringstream ss(s);
                 ss.seekg(pos);
@@ -178,15 +185,21 @@ namespace json {
             virtual bool is_null() const override {return false;};
             virtual dict* clone() const override {return new dict(*this);};
             dict& operator= (const dict &other) {
-                for(std::pair<string*, basic_object*> kv_pair : other.obj) {
-                    obj[kv_pair.first->clone()] = kv_pair.second->clone();
+                for(std::pair<string, basic_object*> kv_pair : other.obj) {
+                    obj[kv_pair.first] = kv_pair.second->clone();
                 }
                 return *this;
             };
+            virtual std::map<string, basic_object*> getItems() const {return obj;};
+            virtual void setItems(std::map<string, basic_object*> items) {obj = items;};
+            virtual bool haveItem(const string& key) {return obj.count(key);};
+            virtual basic_object* getItem(const string& key) {return obj[key];};
+            virtual void setItem(const string& key, basic_object* value) {obj[key] = value;};
             dict(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool is_key = true;
-                string* key = nullptr;
+                bool if_key = false;
+                string key;
                 basic_object* value = nullptr;
                 obj.clear();
                 while(pos < s.length()) {
@@ -197,24 +210,27 @@ namespace json {
                     else if(c == '}') {
                         if(!is_key) {
                             if(value == nullptr) throw std::runtime_error("Invalid Json String! ");
+                            if(obj.count(key)) throw std::runtime_error("Invalid Json String! ");
                             obj[key] = value;
                             value = nullptr;
-                            key = nullptr;
+                            if_key = false;
                             is_key = true;
-                        } else if(key != nullptr) throw std::runtime_error("Invalid Json String! ");
+                        } else if(if_key) throw std::runtime_error("Invalid Json String! ");
                         started = false;
                         break;
                     } else if(is_key && c == ':') {
-                        if(key == nullptr) throw std::runtime_error("Invalid Json String! ");
+                        if(!if_key) throw std::runtime_error("Invalid Json String! ");
                         is_key = false;
                     } else if(is_key) {
-                        if(key != nullptr) throw std::runtime_error("Invalid Json String! ");
-                        key = new string(s, std::move(pos));
+                        if(if_key) throw std::runtime_error("Invalid Json String! ");
+                        key = string(s, std::move(pos));
+                        if_key = true;
                     } else if(!is_key && c == ',') {
                         if(value == nullptr) throw std::runtime_error("Invalid Json String! ");
+                            if(obj.count(key)) throw std::runtime_error("Invalid Json String! ");
                         obj[key] = value;
                         value = nullptr;
-                        key = nullptr;
+                        if_key = false;
                         is_key = true;
                     } else if(!is_key) {
                         if(value != nullptr) throw std::runtime_error("Invalid Json String! ");
@@ -225,8 +241,8 @@ namespace json {
             }
             virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
                 std::string ret;
-                for(std::pair<string*, basic_object*> kv_pair : obj) {
-                    std::string tmp = kv_pair.first->serialize(indent, use_ascii) + " : " + kv_pair.second->serialize(indent, use_ascii) + ",\n";
+                for(std::pair<string, basic_object*> kv_pair : obj) {
+                    std::string tmp = kv_pair.first.serialize(indent, use_ascii) + " : " + kv_pair.second->serialize(indent, use_ascii) + ",\n";
                     bool start_line = true;
                     for(char c : tmp) {
                         if(start_line) for(size_t i = 0; i < indent; i++) ret += ' ';
@@ -239,13 +255,12 @@ namespace json {
                 return "{\n" + ret + "}";
             }
             ~dict() {
-                for(std::pair<string*, basic_object*> kv_pair : obj) {
-                    if(kv_pair.first != nullptr) delete kv_pair.first;
+                for(std::pair<string, basic_object*> kv_pair : obj) {
                     if(kv_pair.second != nullptr) delete kv_pair.second;
                 }
             }
         private:
-            std::map<string*, basic_object*> obj;
+            std::map<string, basic_object*> obj;
     };
     class list : public basic_object {
         public:
@@ -264,6 +279,8 @@ namespace json {
                 }
                 return *this;
             }
+            virtual std::vector<basic_object*> getItems() const {return obj;};
+            virtual void setItems(std::vector<basic_object*> items) {obj = items;};
             list(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 basic_object* item = nullptr;
@@ -326,6 +343,7 @@ namespace json {
             virtual bool getObject() const {return obj;};
             virtual binary_val* clone() const override {return new binary_val(*this);};
             binary_val& operator= (const binary_val &other) = default;
+            virtual bool& getObject() {return obj;};
             binary_val(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool ended = false;
