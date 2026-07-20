@@ -255,20 +255,12 @@ void server_thread_recv_handler(
                     break;
                 }
                 case 'O': { // logout
-                    size_t start;
-                    start = 1;
-                    size_t name_len = static_cast<size_t>(recv_bytes[start + 0]) << 56 |
-                                      static_cast<size_t>(recv_bytes[start + 1]) << 48 |
-                                      static_cast<size_t>(recv_bytes[start + 2]) << 40 |
-                                      static_cast<size_t>(recv_bytes[start + 3]) << 32 |
-                                      static_cast<size_t>(recv_bytes[start + 4]) << 24 |
-                                      static_cast<size_t>(recv_bytes[start + 5]) << 16 |
-                                      static_cast<size_t>(recv_bytes[start + 6]) << 8 |
-                                      static_cast<size_t>(recv_bytes[start + 7]);
-                    start += 8;
-                    std::vector<byte> user_name(recv_bytes.begin() + start, recv_bytes.begin() + start + name_len);
-                    user_registry[ptrCurSock->native_handle()] = {};
-                    back_data.push_back('Y');
+                    if(user_registry.count(ptrCurSock->native_handle())) {
+                        user_registry.erase(ptrCurSock->native_handle());
+                        back_data.push_back('Y');
+                    } else {
+                        back_data.push_back('U');
+                    }
                     break;
                 }
                 default: {

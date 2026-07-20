@@ -9,6 +9,7 @@
 constexpr byte get_none = 0;
 constexpr byte get_stdout = 1;
 constexpr byte get_stderr = 2;
+
 std::string open_window(std::wstring args, byte status) {
     HANDLE hRead, hWrite;
     SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
@@ -47,10 +48,27 @@ std::string open_window(std::wstring args, byte status) {
     return result;
 }
 
+byte states[256]; // & 4 -> key up, & 2 -> key down,  & 1 -> is down
+
+void update_keys(byte* state_list) {
+    for(size_t key = 0; key < 256; ++key) {
+        state_list[key] &= 1;
+        if(GetAsyncKeyState(key) & 0x8000) {
+            if(!state_list[key]) state_list[key] |= 2;
+            state_list[key] |= 1;
+        } else {
+            if(state_list[key]) state_list[key] |= 4;
+            state_list[key] &= 0xFE;
+        }
+    }
+}
+
 void window_opener() {
+    update_keys(states);
     while(shall_run.load()) {
         bool is_active = GetForegroundWindow() == hWnd;
-        if (is_active && GetAsyncKeyState('W') & 0x8000) {
+        update_keys(states);
+        if (is_active && (states['W'] & 2)) {
             std::string result = open_window(L"client_input", get_stderr);
             wtq_mtx.lock();
             waiting_queue.push({'S', cvt_u8_u16(result)});
@@ -62,7 +80,7 @@ void window_opener() {
                 waiting_queue.push({'N', cvt_u8_u16(result)});
                 wtq_mtx.unlock();
             }
-        } else if (is_active && GetAsyncKeyState('R') & 0x8000) { // register
+        } else if (is_active && (states['R'] & 2)) { // register
             std::string name = open_window(L"client_input --ascii-only", get_stderr);
             std::string pass = open_window(L"client_input --secret --ascii-only", get_stderr);
             std::string pass_chk = open_window(L"client_input --secret --ascii-only", get_stderr);
@@ -113,7 +131,7 @@ void window_opener() {
                 if(result.type == 'Y') open_window(L"info client.operation.register.success " + cvt_u8_u16(lang), get_none);
                 else if(result.type == 'C') open_window(L"info client.operation.register.name_collision " + cvt_u8_u16(lang), get_none);
             }
-        } else if (is_active && GetAsyncKeyState('E') & 0x8000) { // login
+        } else if (is_active && (states['E'] & 2)) { // login
             std::string name = open_window(L"client_input --ascii-only", get_stderr);
             std::string pass = open_window(L"client_input --secret --ascii-only", get_stderr);
             qword id = mt();
@@ -160,11 +178,11 @@ void window_opener() {
             if(result.type == 'Y') open_window(L"info client.operation.login.success " + cvt_u8_u16(lang), get_none);
             else if(result.type == 'U') open_window(L"info client.operation.login.unregistered_name " + cvt_u8_u16(lang), get_none);
             else if(result.type == 'W') open_window(L"info client.operation.login.wrong_password " + cvt_u8_u16(lang), get_none);
-        } else if (is_active && GetAsyncKeyState('O') & 0x8000) { // logout
+        } else if (is_active && (states['O'] & 2)) { // logout
             qword id = mt();
             request result;
             rtq_mtx.lock();
-            request_queue.push({'O', {}, id});
+            request_queue.push({'O', std::vector<byte>(), id});
             rtq_mtx.unlock();
             while(true) {
                 rtq_mtx.lock();
@@ -177,7 +195,8 @@ void window_opener() {
                 boost::this_thread::sleep_for(boost::chrono::milliseconds(10));
             }
             if(result.type == 'Y') open_window(L"info client.operation.logout.success " + cvt_u8_u16(lang), get_none);
-        } else if (is_active && GetAsyncKeyState(VK_ESCAPE) & 0x8000) {
+            else if(result.type == 'U') open_window(L"info client.operation.logout.not_logged_in " + cvt_u8_u16(lang), get_none);
+        } else if (is_active && (states[VK_ESCAPE] & 2)) {
             shall_run = false;
         } else {
             boost::this_thread::sleep_for(boost::chrono::milliseconds(100));

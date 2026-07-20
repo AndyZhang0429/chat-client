@@ -5,5 +5,6 @@
     "client.operation.login.success" : "Login Success. ",
     "client.operation.login.unregistered_name" : "Wrong name. ",
     "client.operation.login.wrong_password" : "Wrong Password. ",
-    "client.operation.logout.success" : "Logged Out. "
+    "client.operation.logout.success" : "Logged Out. ",
+    "client.operation.logout.not_logged_in" : "You have not even logged in. "
 }

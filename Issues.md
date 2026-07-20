@@ -58,3 +58,7 @@ Quit button caused no destroy.
 **Issue**
 
 All collapsed when `O` command sent when not logged in. 
+
+**Solution**
+
+Deleted extra parsing on server side. 
