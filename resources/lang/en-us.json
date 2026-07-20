@@ -1,0 +1,9 @@
+{
+    "client.operation.register.password_unmatch" : "The two entered passwords do not match each other. ",
+    "client.operation.register.success" : "Register Success. ",
+    "client.operation.register.name_collision" : "This name is not currently available. ",
+    "client.operation.login.success" : "Login Success. ",
+    "client.operation.login.unregistered_name" : "Wrong name. ",
+    "client.operation.login.wrong_password" : "Wrong Password. ",
+    "client.operation.logout.success" : "Logged Out. "
+}

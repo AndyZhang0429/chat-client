@@ -52,9 +52,11 @@ namespace json {
             string(const std::string &s, size_t &&pos = 0) { // parse...
                 bool started = false;
                 bool trans = false;
+                bool in_u_seq = false;
+                bool end_u_seq = false;
                 size_t rest_utf_16_c = 0;
-                wchar_t twc;
                 std::wstring tmp;
+                wchar_t twc;
                 obj.clear();
                 while(pos < s.length()) {
                     char c = s[pos];
@@ -64,38 +66,73 @@ namespace json {
                     else if(rest_utf_16_c) {
                         twc <<= 4;
                         if('0' <= c && c <= '9') twc += c - '0';
-                        else if('a' <= c && c >= 'f') twc += c - 'a' + 10;
-                        else if('A' <= c && c >= 'F') twc += c - 'A' + 10;
+                        else if('a' <= c && c <= 'f') twc += c - 'a' + 10;
+                        else if('A' <= c && c <= 'F') twc += c - 'A' + 10;
                         else throw std::runtime_error("Invalid Json String! ");
-                        if(!(--rest_utf_16_c)) tmp += twc;
+                        if(--rest_utf_16_c == 0) tmp += twc;
+                        in_u_seq = true;
                     } else if(!trans && c == '\\') trans = true;
                     else if(trans && c == '\"') {
-                        tmp.push_back(c);
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back(c);
                         trans = false;
                     } else if(trans && c == '\\') {
-                        tmp.push_back(c);
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back(c);
                         trans = false;
                     } else if(trans && c == 't') {
-                        tmp.push_back('\t');
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back('\t');
                         trans = false;
                     } else if(trans && c == 'r') {
-                        tmp.push_back('\r');
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back('\r');
                         trans = false;
                     } else if(trans && c == 'n') {
-                        tmp.push_back('\n');
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back('\n');
                         trans = false;
                     } else if(trans && c == 'b') {
-                        tmp.push_back('\b');
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back('\b');
                         trans = false;
                     } else if(trans && c == 'u') {
                         rest_utf_16_c = 4;
                         twc = 0;
+                        in_u_seq = true;
                         trans = false;
                     } else if(!trans && c == '\"') break;
-                    else tmp.push_back(c);
+                    else {
+                        if(tmp.length()) {
+                            obj += cvt_u16_u8(tmp);
+                            tmp.clear();
+                        }
+                        obj.push_back(c);
+                    }
                     ++pos;
                 }
-                obj = cvt_u16_u8(tmp);
+                if(tmp.length()) {
+                    obj += cvt_u16_u8(tmp);
+                    tmp.clear();
+                }
             }
             virtual std::string serialize(size_t indent = 4, bool use_ascii = false) const override {
                 if(use_ascii) return serialize_ascii();

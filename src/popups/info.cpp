@@ -10,7 +10,7 @@
 #endif
 
 std::string obj_key, lang;
-std::wstring string_to_show; // utf-8
+std::wstring string_to_show; // utf-16
 bool show_nothing = false;
 bool show_original_key = false;
 const std::string lang_dir = "resources/lang/";
@@ -25,7 +25,7 @@ int main(int argc, char *argv[]){
     }
     if(!show_nothing && !show_original_key) {
         std::string lang_unparsed;
-        FILE* language_file = fopen((lang_dir + lang + ".json").c_str(), "r");
+        FILE* language_file = fopen((lang_dir + lang + ".json").c_str(), "rb");
         char buf[1028];
         while(size_t read = fread(buf, 1, 1024, language_file)) lang_unparsed.append(buf, buf + read);
         fclose(language_file);
@@ -41,7 +41,6 @@ int main(int argc, char *argv[]){
         }
     }
     if(!show_nothing && show_original_key) string_to_show = cvt_u8_u16(obj_key);
-
 #ifdef _WIN32
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     WriteConsoleW(hOut, string_to_show.c_str(), string_to_show.length(), nullptr, nullptr);

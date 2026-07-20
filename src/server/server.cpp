@@ -214,6 +214,7 @@ void server_thread_recv_handler(
                         user_key_registry[user_name] = hashed;
                         back_data.push_back('Y');
                     }
+                    break;
                 }
                 case 'L': { // login
                     size_t start;
@@ -245,14 +246,13 @@ void server_thread_recv_handler(
                     hasher.append(user_pass);
                     std::vector<byte> hashed = hasher.calculate();
                     if(!user_key_registry.count(user_name)) back_data.push_back('U'); // unfound
-                    else {
-                        if(user_key_registry[user_name] == hashed) {
-                            user_registry[ptrCurSock->native_handle()] = user_name;
-                            back_data.push_back('Y');
-                        } else {
-                            back_data.push_back('W'); // wrong password
-                        }
+                    else if(user_key_registry[user_name] == hashed) {
+                        user_registry[ptrCurSock->native_handle()] = user_name;
+                        back_data.push_back('Y');
+                    } else {
+                        back_data.push_back('W'); // wrong password
                     }
+                    break;
                 }
                 case 'O': { // logout
                     size_t start;
@@ -269,9 +269,11 @@ void server_thread_recv_handler(
                     std::vector<byte> user_name(recv_bytes.begin() + start, recv_bytes.begin() + start + name_len);
                     user_registry[ptrCurSock->native_handle()] = {};
                     back_data.push_back('Y');
+                    break;
                 }
                 default: {
                     std::cout << "Unknown Request " << int(type) << std::endl;
+                    break;
                 }
             }
 

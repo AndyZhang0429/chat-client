@@ -29,15 +29,27 @@ void connector() {
     while(shall_run) {
         bool shall_sleep = false;
         char type;
+        qword id;
         std::vector<byte> message;
         wtq_mtx.lock();
+        req_mtx.lock();
         if(waiting_queue.size()) {
+            req_mtx.unlock();
             type = waiting_queue.front().type;
             message = waiting_queue.front().toMessage();
             waiting_queue.pop();
             wtq_mtx.unlock();
+        } else if(request_queue.size()) {
+            wtq_mtx.unlock();
+            type = request_queue.front().type;
+            message.push_back(type);
+            message.insert(message.end(), request_queue.front().info.begin(), request_queue.front().info.end());
+            id = request_queue.front().id;
+            request_queue.pop();
+            req_mtx.unlock();
         } else {
             wtq_mtx.unlock();
+            req_mtx.unlock();
             type = 'G';
             message = {'G'}; // get message
         }
@@ -54,7 +66,7 @@ void connector() {
             static_cast<byte>(ullBufSize >> 8),
             static_cast<byte>(ullBufSize)
         };
-        boost::asio::write(*ptrCurSock, boost::asio::buffer(buf_size_buf, sizeof(size_t)));
+        boost::asio::write(*ptrCurSock, boost::asio::buffer(buf_size_buf, 8));
         boost::asio::write(*ptrCurSock, boost::asio::buffer(message.data(), ullBufSize));
     
         logger << "**** Client Thread " << boost::this_thread::get_id() << " Sended Command " << type << " ( " << ullBufSize << "B )" << std::endl;
@@ -80,7 +92,9 @@ void connector() {
         boost::asio::read(*ptrCurSock, boost::asio::buffer(&status, 1));
         if(status == 'Y') {
             logger << "---- Client Thread " << boost::this_thread::get_id() << " Recv Success Results. " << std::endl;
-            if(type == 'G') {
+        }
+        if(type == 'G') {
+            if(status == 'Y') {
                 boost::asio::read(*ptrCurSock, boost::asio::buffer(&multibyte_buf, 2));
                 short n_message;
                 n_message = static_cast<short>(multibyte_buf[0]) << 8 |
@@ -121,8 +135,10 @@ void connector() {
                     msg_mtx.unlock();
                 }
             }
-        } else {
-            logger << int(status) << "WTF???" << std::endl;
+        } else if (type == 'R' || type == 'L' || type == 'O') {
+            rtq_mtx.lock();
+            return_queue[id] = {static_cast<char>(status)};
+            rtq_mtx.unlock();
         }
         if(shall_sleep) boost::this_thread::sleep_for(boost::chrono::milliseconds(100));
     }

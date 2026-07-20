@@ -1,0 +1,8 @@
+{
+    "client.operation.register.password_unmatch" : "两次输入的密码不匹配。",
+    "client.operation.register.success" : "注册成功。",
+    "client.operation.register.name_collision" : "该名称已被占用。",
+    "client.operation.login.success" : "登录成功。",
+    "client.operation.login.unregistered_name" : "名称错误。",
+    "client.operation.login.wrong_password" : "密码错误。"
+}

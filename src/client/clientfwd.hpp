@@ -8,18 +8,25 @@
 #include <fstream>
 #include <mutex>
 #include <queue>
+#include <random>
 #include <boost/atomic.hpp>
 #include "../utils/type_definitions.hpp"
 #include "../utils/utf_cvt.hpp"
 #include "../utils/json_parse.hpp"
 
 struct info{
-    char type; // G:get S:send N:set_name
+    char type; // G:get S:send N:set_name O:logout
     std::wstring message;
     std::vector<byte> toMessage() const { // encode utf-8
         std::string temp = type + cvt_u16_u8(message);
         return {temp.begin(), temp.end()};
     }
+};
+
+struct request{
+    char type; // R:register L:login
+    std::vector<byte> info;
+    qword id;
 };
 
 struct message {
@@ -48,11 +55,18 @@ extern const char settings_route[];
 extern std::string settings;
 extern json::dict settings_json;
 
+// language
+extern std::string lang;
+
 // mutexes and queues
 extern std::mutex wtq_mtx;
 extern std::queue<info> waiting_queue;
+extern std::mutex req_mtx;
+extern std::queue<request> request_queue;
 extern std::mutex msg_mtx;
 extern std::queue<message> message_queue;
+extern std::mutex rtq_mtx;
+extern std::map<qword, request> return_queue;
 
 // windows utils
 #ifdef _WIN32
@@ -60,5 +74,9 @@ extern std::queue<message> message_queue;
 extern HANDLE hOut;
 extern HWND hWnd;
 #endif
+
+// utils
+extern std::random_device rd;
+extern std::mt19937_64 mt;
 
 #endif // __CLIENT_FWD_HPP
