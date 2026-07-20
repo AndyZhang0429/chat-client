@@ -29,7 +29,7 @@ std::mutex msg_mtx;
 std::queue<message> message_queue;
 
 // windows utils
-#ifdef __WIN32
+#ifdef _WIN32
 HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
 HWND hWnd = GetConsoleWindow();
 #endif

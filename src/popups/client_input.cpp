@@ -1,6 +1,5 @@
 #include <iostream>
 #include <string>
-#include <windows.h>        // windows only
 #include <conio.h>
 #include <chrono>
 #include <thread>
@@ -8,7 +7,10 @@
 #include <mutex>
 #include "../utils/utf_cvt.hpp"
 
-void enableAnsi() {         // windows only
+#ifdef _WIN32
+#include <windows.h>        // windows only
+
+void enableAnsi() {
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD dwMode = 0;
     GetConsoleMode(hOut, &dwMode);
@@ -31,6 +33,8 @@ std::mutex nbuf_mtx;
 std::atomic_bool shall_run = true;
 std::atomic_bool shall_update = false;
 std::atomic_bool shall_refresh = false;
+std::atomic_bool as_secret = false;
+std::atomic_bool ignore_unicode = false;
 
 void get_func() {
     while(true){
@@ -61,7 +65,7 @@ void get_func() {
             if(buf.length()) buf.pop_back();
             shall_refresh = true;
             buf_mtx.unlock();
-        } else if(tmp >= 32 || (tmp >= 9 && tmp <= 13)) {
+        } else if(tmp >= 32 && tmp < 128 || tmp >= 9 && tmp <= 13 || tmp >= 128 && !ignore_unicode) {
             buf_mtx.lock();
             nbuf_mtx.lock();
             buf += tmp;
@@ -69,7 +73,7 @@ void get_func() {
             shall_update = true;
             buf_mtx.unlock();
             nbuf_mtx.unlock();
-        }
+        } 
     }
     shall_run = false;
 }
@@ -87,10 +91,16 @@ void update_func() {
             std::wstring temp_buf;
             wchar_t last = 0;
             buf_mtx.lock();
-            for(wchar_t wc : buf) {
+            for(wchar_t wc : buf) { // a bit too slow
                 if(wc != '\n' && last == '\r') temp_buf += L'\n';
                 if(wc == '\n' && last != '\r') temp_buf += L'\r';
-                temp_buf += wc; // a bit too slow
+                if(as_secret) {
+                    if(wc != L'\n' || wc != L'\r') {
+                        temp_buf += L'*';
+                    } else temp_buf += wc;
+                } else {
+                    temp_buf += wc;
+                }
                 last = wc;
             }
             buf_mtx.unlock();
@@ -106,7 +116,13 @@ void update_func() {
             for(wchar_t wc : new_buf) {
                 if(wc != '\n' && last == '\r') temp_buf += L'\n';
                 if(wc == '\n' && last != '\r') temp_buf += L'\r';
-                temp_buf += wc; // a bit too slow
+                if(as_secret) {
+                    if(wc != L'\n' || wc != L'\r') {
+                        temp_buf += L'*';
+                    } else temp_buf += wc;
+                } else {
+                    temp_buf += wc;
+                }
                 last = wc;
             }
             new_buf.clear(); new_buf.shrink_to_fit();
@@ -117,8 +133,17 @@ void update_func() {
         }
     }
 }
+#endif
 
-int main(){
+int main(int argc, char *argv[]){
+    for(int i = 1; i < argc; i++) {
+        std::string arg = argv[i];
+        if(arg == "--secret") {
+            as_secret = true;
+        } else if(arg == "--ascii-only") {
+            ignore_unicode = true;
+        }
+    }
     enableAnsi();
     std::thread get_thread(get_func);
     std::thread update_thread(update_func);

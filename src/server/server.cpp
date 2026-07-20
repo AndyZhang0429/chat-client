@@ -14,9 +14,10 @@
 #include <boost/thread.hpp>
 #include <boost/smart_ptr.hpp>
 #include <boost/atomic.hpp>
+#include "../utils/type_definitions.hpp"
+#include "../utils/sha256.hpp"
 
 constexpr unsigned short port = 9826;
-using byte = unsigned char;
 
 void signal_handler(
     boost::asio::io_context& stMainService,
@@ -75,6 +76,8 @@ std::shared_mutex senders_mtx;
 std::map<sock_native_handle_type, size_t> positions;
 std::shared_mutex positions_mtx;
 const byte anonymous_name[] = "Anonymous";
+std::map<std::vector<byte>, std::vector<byte>> user_key_registry;
+std::map<sock_native_handle_type, std::vector<byte>> user_registry;
 
 /**
  * 服务器异步接收数据回调函数
@@ -120,7 +123,7 @@ void server_thread_recv_handler(
             std::cout<< "==== Server Thread "<< boost::this_thread::get_id()<< " Sock "<< ptrCurSock->native_handle() << " Recieved Command "<< type << std::endl;
             std::vector<byte> back_data;
             switch(type) {
-                case 'S':{
+                case 'S':{ // message
                     senders_mtx.lock();
                     message_list_mtx.lock();
                     if(!senders.count(ptrCurSock->native_handle())) senders[ptrCurSock->native_handle()] = std::vector<byte>(anonymous_name, anonymous_name + 9);
@@ -130,14 +133,14 @@ void server_thread_recv_handler(
                     back_data.push_back('Y');
                     break;
                 }
-                case 'N':{
+                case 'N':{ // name
                     senders_mtx.lock();
                     senders[ptrCurSock->native_handle()] = std::vector<byte>(recv_bytes.begin()+1, recv_bytes.end());
                     senders_mtx.unlock();
                     back_data.push_back('Y');
                     break;
                 }
-                case 'G':{
+                case 'G':{ // get new messages
                     positions_mtx.lock();
                     if(!positions.count(ptrCurSock->native_handle())) {
                         positions[ptrCurSock->native_handle()] = 0;
@@ -176,6 +179,96 @@ void server_thread_recv_handler(
                     }
                     message_list_mtx.unlock_shared();
                     break;
+                }
+                case 'R': { // register user
+                    size_t start;
+                    start = 1;
+                    size_t name_len = static_cast<size_t>(recv_bytes[start + 0]) << 56 |
+                                      static_cast<size_t>(recv_bytes[start + 1]) << 48 |
+                                      static_cast<size_t>(recv_bytes[start + 2]) << 40 |
+                                      static_cast<size_t>(recv_bytes[start + 3]) << 32 |
+                                      static_cast<size_t>(recv_bytes[start + 4]) << 24 |
+                                      static_cast<size_t>(recv_bytes[start + 5]) << 16 |
+                                      static_cast<size_t>(recv_bytes[start + 6]) << 8 |
+                                      static_cast<size_t>(recv_bytes[start + 7]);
+                    start += 8;
+                    std::vector<byte> user_name(recv_bytes.begin() + start, recv_bytes.begin() + start + name_len);
+                    start += name_len;
+                    size_t password_len = static_cast<size_t>(recv_bytes[start + 0]) << 56 |
+                                          static_cast<size_t>(recv_bytes[start + 1]) << 48 |
+                                          static_cast<size_t>(recv_bytes[start + 2]) << 40 |
+                                          static_cast<size_t>(recv_bytes[start + 3]) << 32 |
+                                          static_cast<size_t>(recv_bytes[start + 4]) << 24 |
+                                          static_cast<size_t>(recv_bytes[start + 5]) << 16 |
+                                          static_cast<size_t>(recv_bytes[start + 6]) << 8 |
+                                          static_cast<size_t>(recv_bytes[start + 7]);
+                    start += 8;
+                    std::vector<byte> user_pass(recv_bytes.begin() + start, recv_bytes.begin() + start + password_len);
+                    start += password_len;
+                    sha256::sha256 hasher;
+                    hasher.reset();
+                    hasher.append(user_pass);
+                    std::vector<byte> hashed = hasher.calculate();
+                    if(user_key_registry.count(user_name)) back_data.push_back('C'); // collided
+                    else {
+                        user_key_registry[user_name] = hashed;
+                        back_data.push_back('Y');
+                    }
+                }
+                case 'L': { // login
+                    size_t start;
+                    start = 1;
+                    size_t name_len = static_cast<size_t>(recv_bytes[start + 0]) << 56 |
+                                      static_cast<size_t>(recv_bytes[start + 1]) << 48 |
+                                      static_cast<size_t>(recv_bytes[start + 2]) << 40 |
+                                      static_cast<size_t>(recv_bytes[start + 3]) << 32 |
+                                      static_cast<size_t>(recv_bytes[start + 4]) << 24 |
+                                      static_cast<size_t>(recv_bytes[start + 5]) << 16 |
+                                      static_cast<size_t>(recv_bytes[start + 6]) << 8 |
+                                      static_cast<size_t>(recv_bytes[start + 7]);
+                    start += 8;
+                    std::vector<byte> user_name(recv_bytes.begin() + start, recv_bytes.begin() + start + name_len);
+                    start += name_len;
+                    size_t password_len = static_cast<size_t>(recv_bytes[start + 0]) << 56 |
+                                          static_cast<size_t>(recv_bytes[start + 1]) << 48 |
+                                          static_cast<size_t>(recv_bytes[start + 2]) << 40 |
+                                          static_cast<size_t>(recv_bytes[start + 3]) << 32 |
+                                          static_cast<size_t>(recv_bytes[start + 4]) << 24 |
+                                          static_cast<size_t>(recv_bytes[start + 5]) << 16 |
+                                          static_cast<size_t>(recv_bytes[start + 6]) << 8 |
+                                          static_cast<size_t>(recv_bytes[start + 7]);
+                    start += 8;
+                    std::vector<byte> user_pass(recv_bytes.begin() + start, recv_bytes.begin() + start + password_len);
+                    start += password_len;
+                    sha256::sha256 hasher;
+                    hasher.reset();
+                    hasher.append(user_pass);
+                    std::vector<byte> hashed = hasher.calculate();
+                    if(!user_key_registry.count(user_name)) back_data.push_back('U'); // unfound
+                    else {
+                        if(user_key_registry[user_name] == hashed) {
+                            user_registry[ptrCurSock->native_handle()] = user_name;
+                            back_data.push_back('Y');
+                        } else {
+                            back_data.push_back('W'); // wrong password
+                        }
+                    }
+                }
+                case 'O': { // logout
+                    size_t start;
+                    start = 1;
+                    size_t name_len = static_cast<size_t>(recv_bytes[start + 0]) << 56 |
+                                      static_cast<size_t>(recv_bytes[start + 1]) << 48 |
+                                      static_cast<size_t>(recv_bytes[start + 2]) << 40 |
+                                      static_cast<size_t>(recv_bytes[start + 3]) << 32 |
+                                      static_cast<size_t>(recv_bytes[start + 4]) << 24 |
+                                      static_cast<size_t>(recv_bytes[start + 5]) << 16 |
+                                      static_cast<size_t>(recv_bytes[start + 6]) << 8 |
+                                      static_cast<size_t>(recv_bytes[start + 7]);
+                    start += 8;
+                    std::vector<byte> user_name(recv_bytes.begin() + start, recv_bytes.begin() + start + name_len);
+                    user_registry[ptrCurSock->native_handle()] = {};
+                    back_data.push_back('Y');
                 }
                 default: {
                     std::cout << "Unknown Request " << int(type) << std::endl;

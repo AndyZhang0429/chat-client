@@ -55,7 +55,7 @@ extern std::mutex msg_mtx;
 extern std::queue<message> message_queue;
 
 // windows utils
-#ifdef __WIN32
+#ifdef _WIN32
 #include <windows.h>
 extern HANDLE hOut;
 extern HWND hWnd;

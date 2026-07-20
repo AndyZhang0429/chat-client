@@ -7,6 +7,9 @@ project(ChatClient VERSION 0.1.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# resources
+file(COPY resources/ DESTINATION ${CMAKE_BINARY_DIR}/resources/)
+
 # executables
 add_executable(
     client 
@@ -19,6 +22,7 @@ add_executable(
     src/client/client_window_opener.cpp
 )
 add_executable(client_input src/popups/client_input.cpp)
+add_executable(info src/popups/info.cpp)
 add_executable(server src/server/server.cpp)
 
 # local libs
@@ -26,8 +30,10 @@ add_library(json_parse STATIC src/utils/json_parse.cpp)
 add_library(sha256 STATIC src/utils/sha256.cpp)
 add_library(utf_cvt STATIC src/utils/utf_cvt.cpp)
 
-target_link_libraries(client json_parse sha256 utf_cvt)
+target_link_libraries(client json_parse utf_cvt)
 target_link_libraries(client_input utf_cvt)
+target_link_libraries(info json_parse utf_cvt)
+target_link_libraries(server sha256)
 
 # includes
 find_package(Boost 1.89.0 REQUIRED CONFIG COMPONENTS atomic filesystem thread)

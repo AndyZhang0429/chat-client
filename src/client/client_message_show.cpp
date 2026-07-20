@@ -3,7 +3,7 @@
 #include <boost/chrono.hpp>
 #include <boost/thread.hpp>
 
-#ifdef __WIN32
+#ifdef _WIN32
 #include <windows.h>
 void message_show() {
     while(shall_run) {
