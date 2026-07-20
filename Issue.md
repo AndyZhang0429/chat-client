@@ -46,3 +46,15 @@ Added
 ```
 
 at the beginning of `utf_cvt.hpp` .
+
+## #5 Bad way dealing quit button
+
+**Issue**
+
+Quit button caused no destroy.
+
+## #6 Bad `O` command
+
+**Issue**
+
+All collapsed when `O` command sent when not logged in. 

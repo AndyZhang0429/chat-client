@@ -6,7 +6,7 @@
 #ifdef _WIN32
 #include <windows.h>
 void message_show() {
-    while(shall_run) {
+    while(shall_run.load()) {
         msg_mtx.lock(); 
         if(message_queue.size()) {
             message msg = message_queue.front();

@@ -3,7 +3,6 @@
 #include "../utils/json_parse.hpp"
 
 void destroy() {
-    logger << "Quiting ... " << std::endl;
     std::string serialized;
     serialized = settings_json.serialize();
     FILE* settings_file = fopen(settings_route, "wb");

@@ -48,7 +48,7 @@ std::string open_window(std::wstring args, byte status) {
 }
 
 void window_opener() {
-    while(shall_run) {
+    while(shall_run.load()) {
         bool is_active = GetForegroundWindow() == hWnd;
         if (is_active && GetAsyncKeyState('W') & 0x8000) {
             std::string result = open_window(L"client_input", get_stderr);

@@ -10,6 +10,7 @@
 #include <queue>
 #include <random>
 #include <boost/atomic.hpp>
+#include <boost/thread.hpp>
 #include "../utils/type_definitions.hpp"
 #include "../utils/utf_cvt.hpp"
 #include "../utils/json_parse.hpp"
@@ -78,5 +79,10 @@ extern HWND hWnd;
 // utils
 extern std::random_device rd;
 extern std::mt19937_64 mt;
+
+// threads
+extern boost::thread* connector_thread;
+extern boost::thread* window_opener_thread;
+extern boost::thread* message_show_thread;
 
 #endif // __CLIENT_FWD_HPP

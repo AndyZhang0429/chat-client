@@ -1,7 +1,7 @@
 #include "clientfwd.hpp"
 
 // control
-boost::atomic_bool shall_run = true;
+boost::atomic_bool shall_run;
 
 // connections
 std::string server_ip;
@@ -44,3 +44,8 @@ HWND hWnd = GetConsoleWindow();
 // utils
 std::random_device rd;
 std::mt19937_64 mt(rd());
+
+// threads
+boost::thread* connector_thread;
+boost::thread* window_opener_thread;
+boost::thread* message_show_thread;

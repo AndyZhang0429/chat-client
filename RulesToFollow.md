@@ -20,7 +20,7 @@
 
   - `Ver X.X.X` (版本号)
   - `Bugfix X, Y, ...` (问题修正+问题号)
-  - `BugReport` (记录故障)
+  - `Issue` (记录故障)
   - `Feature` (新功能)
   - `Adjustment` (调整)
 
