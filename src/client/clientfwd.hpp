@@ -1,5 +1,5 @@
-#ifndef __CLIENT_FWD_HPP
-#define __CLIENT_FWD_HPP
+#ifndef __CLIENTFWD_HPP
+#define __CLIENTFWD_HPP
 
 #ifdef __WIN32
 #define WIN32_LEAN_AND_MEAN

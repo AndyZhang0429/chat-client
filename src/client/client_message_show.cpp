@@ -1,6 +1,5 @@
 #include "clientfwd.hpp"
 
-
 #include <thread>
 #include <chrono>
 #include <boost/chrono.hpp>

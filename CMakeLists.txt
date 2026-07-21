@@ -23,7 +23,19 @@ add_executable(
 )
 add_executable(client_input src/popups/client_input.cpp)
 add_executable(info src/popups/info.cpp)
-add_executable(server src/server/server.cpp)
+add_executable(
+    server 
+    src/server/server.cpp
+    src/server/server_main.cpp
+    src/server/server_vars.cpp
+    src/server/server_init.cpp
+    src/server/server_destroy.cpp
+    src/server/server_print_asio_info.cpp
+    src/server/server_accept_handler.cpp
+    src/server/server_signal_handler.cpp
+    src/server/server_type_allocator.cpp
+    src/server/server_chat_handler.cpp
+)
 
 # local libs
 add_library(sha256 STATIC src/utils/sha256.cpp)
