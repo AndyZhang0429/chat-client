@@ -1,11 +1,15 @@
 #include "clientfwd.hpp"
 
+
+#include <thread>
+#include <chrono>
 #include <boost/chrono.hpp>
 #include <boost/thread.hpp>
 
 #ifdef _WIN32
 #include <windows.h>
 void message_show() {
+    while(!ready.load()) std::this_thread::sleep_for(std::chrono::milliseconds(10));
     while(shall_run.load()) {
         msg_mtx.lock(); 
         if(message_queue.size()) {

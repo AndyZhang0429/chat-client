@@ -26,14 +26,17 @@ add_executable(info src/popups/info.cpp)
 add_executable(server src/server/server.cpp)
 
 # local libs
-add_library(json_parse STATIC src/utils/json_parse.cpp)
 add_library(sha256 STATIC src/utils/sha256.cpp)
 add_library(utf_cvt STATIC src/utils/utf_cvt.cpp)
+add_library(json_parse STATIC src/utils/json_parse.cpp)
+add_library(misc STATIC src/utils/misc.cpp)
 
-target_link_libraries(client json_parse utf_cvt)
+target_link_libraries(client json_parse utf_cvt misc)
 target_link_libraries(client_input utf_cvt)
 target_link_libraries(info json_parse utf_cvt)
-target_link_libraries(server sha256)
+target_link_libraries(server json_parse sha256 misc)
+
+target_link_libraries(json_parse utf_cvt)
 
 # includes
 find_package(Boost 1.89.0 REQUIRED CONFIG COMPONENTS atomic filesystem thread)

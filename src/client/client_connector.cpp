@@ -26,6 +26,25 @@ void connector() {
     ptrCurSock->connect(stEndpoint);
     logger << "---- Client Thread " << boost::this_thread::get_id() << " Connect Success => " << ptrCurSock->local_endpoint().port() << std::endl;
     
+    byte multibyte_buf[16];
+
+    // declare type : C / chat
+    char clt = 'C'; // client type
+    boost::asio::write(*ptrCurSock, boost::asio::buffer(&clt, 1));
+    byte empty_buf[8]; // no extra info
+    boost::asio::write(*ptrCurSock, boost::asio::buffer(empty_buf, 8));
+    boost::asio::read(*ptrCurSock, boost::asio::buffer(multibyte_buf, 8));
+    size_t tmp = static_cast<size_t>(multibyte_buf[0]) << 56 |
+                 static_cast<size_t>(multibyte_buf[1]) << 48 |
+                 static_cast<size_t>(multibyte_buf[2]) << 40 |
+                 static_cast<size_t>(multibyte_buf[3]) << 32 |
+                 static_cast<size_t>(multibyte_buf[4]) << 24 |
+                 static_cast<size_t>(multibyte_buf[5]) << 16 |
+                 static_cast<size_t>(multibyte_buf[6]) << 8 |
+                 static_cast<size_t>(multibyte_buf[7]);
+    id.store(tmp);
+    ready.store(true);
+
     while(shall_run.load()) {
         bool shall_sleep = false;
         char type;
@@ -72,7 +91,6 @@ void connector() {
         logger << "**** Client Thread " << boost::this_thread::get_id() << " Sended Command " << type << " ( " << ullBufSize << "B )" << std::endl;
     
         // Step 6 客户端同步接收数据
-        byte multibyte_buf[16];
         size_t buf_len;
         boost::asio::read(*ptrCurSock, boost::asio::buffer(multibyte_buf, 8));
         buf_len = static_cast<size_t>(multibyte_buf[0]) << 56 |

@@ -1,5 +1,7 @@
 #include "clientfwd.hpp"
 
+#include <thread>
+#include <chrono>
 #include <boost/chrono.hpp>
 #include <boost/thread.hpp>
 
@@ -64,6 +66,7 @@ void update_keys(byte* state_list) {
 }
 
 void window_opener() {
+    while(!ready.load()) std::this_thread::sleep_for(std::chrono::milliseconds(10));
     update_keys(states);
     while(shall_run.load()) {
         bool is_active = GetForegroundWindow() == hWnd;

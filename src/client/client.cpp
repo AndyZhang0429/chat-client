@@ -37,7 +37,6 @@ int main(){
     SetConsoleCtrlHandler(ConsoleCtrlHandler, TRUE);
 #endif
     init();
-    shall_run.store(true);
     connector_thread = new boost::thread(connector);
     window_opener_thread = new boost::thread(window_opener);
     message_show_thread = new boost::thread(message_show);

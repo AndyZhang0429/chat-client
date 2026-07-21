@@ -43,6 +43,8 @@ void destroy();
 
 // control
 extern boost::atomic_bool shall_run;
+extern boost::atomic_bool ready;
+extern boost::atomic_uint64_t id;
 
 // connections
 extern std::string server_ip;

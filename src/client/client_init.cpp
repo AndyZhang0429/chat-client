@@ -2,16 +2,11 @@
 
 #include <filesystem>
 #include "../utils/json_parse.hpp"
+#include "../utils/misc.hpp"
 
 void init() {
     // read file
-    if(!std::filesystem::exists(settings_route)) {
-        fclose(fopen(settings_route,"wb"));
-    }
-    FILE* settings_file = fopen(settings_route, "rb");
-    char buf[1028];
-    while(size_t read = fread(buf, 1, 1024, settings_file)) settings.append(buf, buf + read);
-    fclose(settings_file);
+    settings = read_file(settings_route);
     // parse to object
     size_t pos = 0;
     try{
@@ -48,4 +43,6 @@ void init() {
         settings_json.setItem(json::string().setObject("lang"), &(new json::string())->setObject(lang));
     }
     logger << "Configured server is at " << server_ip << ":" << server_port << ". " << std::endl;
+    ready.store(false);
+    shall_run.store(true);
 }

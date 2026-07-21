@@ -2,13 +2,15 @@
 
 // control
 boost::atomic_bool shall_run;
+boost::atomic_bool ready;
+boost::atomic_uint64_t id;
 
 // connections
 std::string server_ip;
 std::string server_port;
 
 // logs
-std::ofstream logger("client_log"
+std::ofstream logger("log/client_log"
     + std::to_string(
         std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()

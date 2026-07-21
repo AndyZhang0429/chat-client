@@ -19,8 +19,9 @@ namespace sha256 {
     };
     std::string hex_of(std::vector<byte> bytes, bool capital = false);
     std::string hex_of(std::string s, bool capital = false);
+    std::vector<byte> from_hex(std::string s);
     std::string bytes_to_string(std::vector<byte> bytes);
-    std::vector<byte> string_to_byte(std::string bytes);
+    std::vector<byte> string_to_bytes(std::string bytes);
     class sha256 {
         public:
             sha256() = default;

@@ -8,6 +8,7 @@
 #include <map>
 #include <mutex>
 #include <shared_mutex>
+#include <random>
 #include <boost/asio.hpp>
 #include <boost/random.hpp>
 #include <boost/bind/bind.hpp>
@@ -16,14 +17,20 @@
 #include <boost/atomic.hpp>
 #include "../utils/type_definitions.hpp"
 #include "../utils/sha256.hpp"
+#include "../utils/misc.hpp"
+#include "../utils/json_parse.hpp"
 
 constexpr unsigned short port = 9826;
+
+std::random_device rd;
+std::mutex mt_mtx;
+std::mt19937_64 mt(rd());
 
 void signal_handler(
     boost::asio::io_context& stMainService,
     const boost::system::error_code& error,
-    int signal_number)
-{
+    int signal_number
+) {
     if (error)
     {
         std::cout<< error.message()<< std::endl;
@@ -55,8 +62,7 @@ void server_thread_send_handler(
     boost::shared_ptr<std::vector<byte>> ptrBuffStr,
     const boost::system::error_code& error, // Result of operation.
     std::size_t bytes_transferred
-    )
-{
+) {
     if (error)
     {
         std::cout<< "==== Server Thread "<< boost::this_thread::get_id()<< " Send Failed: "<< error.message()<< std::endl;
@@ -79,37 +85,91 @@ const byte anonymous_name[] = "Anonymous";
 std::map<std::vector<byte>, std::vector<byte>> user_key_registry;
 std::map<sock_native_handle_type, std::vector<byte>> user_registry;
 
-/**
- * 服务器异步接收数据回调函数
- * @param [in] ptrCurSock 收取数据的Socket
- * @param [in] ptrSockStreamBuff 收取数据的Buff对象
- * @param [in] error 错误信息
- */
-void server_thread_recv_handler(
+void server_chat_handler(
     boost::shared_ptr<boost::asio::ip::tcp::socket> ptrCurSock,
     boost::shared_ptr<boost::asio::streambuf> ptrSockStreamBuff,
     bool is_head,
     const boost::system::error_code& error // Result of operation.
-    )
-{   
+);
+
+void server_allocator(
+    boost::shared_ptr<boost::asio::ip::tcp::socket> ptrCurSock,
+    boost::shared_ptr<boost::asio::streambuf> ptrSockStreamBuff,
+    const boost::system::error_code& error // Result of operation.
+) {
+    boost::asio::streambuf::const_buffers_type bufs = ptrSockStreamBuff->data();
+    std::vector<byte> type_bytes(boost::asio::buffers_begin(bufs), boost::asio::buffers_begin(bufs) + 1);
+    std::vector<byte> ex_bytes(boost::asio::buffers_begin(bufs) + 1, boost::asio::buffers_begin(bufs) + 9);
+    size_t data_ex = static_cast<size_t>(ex_bytes[0]) << 56 |
+                       static_cast<size_t>(ex_bytes[1]) << 48 |
+                       static_cast<size_t>(ex_bytes[2]) << 40 |
+                       static_cast<size_t>(ex_bytes[3]) << 32 |
+                       static_cast<size_t>(ex_bytes[4]) << 24 |
+                       static_cast<size_t>(ex_bytes[5]) << 16 |
+                       static_cast<size_t>(ex_bytes[6]) << 8 |
+                       static_cast<size_t>(ex_bytes[7]);
+    boost::shared_ptr<std::vector<byte>> back_data = boost::make_shared<std::vector<byte>>();
+    ptrSockStreamBuff->consume(9);
+    switch(type_bytes[0]) {
+        case 'C': {
+            mt_mtx.lock();
+            size_t id = mt();
+            mt_mtx.unlock();
+            back_data->push_back(static_cast<byte>(id >> 56));
+            back_data->push_back(static_cast<byte>(id >> 48));
+            back_data->push_back(static_cast<byte>(id >> 40));
+            back_data->push_back(static_cast<byte>(id >> 32));
+            back_data->push_back(static_cast<byte>(id >> 24));
+            back_data->push_back(static_cast<byte>(id >> 16));
+            back_data->push_back(static_cast<byte>(id >> 8));
+            back_data->push_back(static_cast<byte>(id));
+            break;
+        }
+        default: {
+            back_data->assign(8, 0);
+            break;
+        }
+    }            
+    boost::asio::async_write(*ptrCurSock, boost::asio::buffer(back_data->data(), 8), boost::asio::transfer_exactly(8),
+        boost::bind(server_thread_send_handler, back_data, boost::placeholders::_1, boost::placeholders::_2)
+    );
+    switch(type_bytes[0]) {
+        case 'C': {
+            std::cout << "---- Connect type C: chat" << std::endl;
+            boost::asio::async_read(*ptrCurSock, *ptrSockStreamBuff, boost::asio::transfer_exactly(sizeof(size_t)), boost::bind(
+                server_chat_handler, ptrCurSock, ptrSockStreamBuff, true, boost::placeholders::_1
+            ));
+            break;
+        }
+        default: {
+            break;
+        }
+    }
+}
+void server_chat_handler(
+    boost::shared_ptr<boost::asio::ip::tcp::socket> ptrCurSock,
+    boost::shared_ptr<boost::asio::streambuf> ptrSockStreamBuff,
+    bool is_head,
+    const boost::system::error_code& error // Result of operation.
+) {   
     if(ptrSockStreamBuff->size()) {
         if(is_head) {
             // 获得长度
             boost::asio::streambuf::const_buffers_type bufs = ptrSockStreamBuff->data();
             std::vector<byte> size_bytes(boost::asio::buffers_begin(bufs), boost::asio::buffers_begin(bufs) + sizeof(size_t));
             size_t recv_size = static_cast<size_t>(size_bytes[0]) << 56 |
-                            static_cast<size_t>(size_bytes[1]) << 48 |
-                            static_cast<size_t>(size_bytes[2]) << 40 |
-                            static_cast<size_t>(size_bytes[3]) << 32 |
-                            static_cast<size_t>(size_bytes[4]) << 24 |
-                            static_cast<size_t>(size_bytes[5]) << 16 |
-                            static_cast<size_t>(size_bytes[6]) << 8 |
-                            static_cast<size_t>(size_bytes[7]);
+                               static_cast<size_t>(size_bytes[1]) << 48 |
+                               static_cast<size_t>(size_bytes[2]) << 40 |
+                               static_cast<size_t>(size_bytes[3]) << 32 |
+                               static_cast<size_t>(size_bytes[4]) << 24 |
+                               static_cast<size_t>(size_bytes[5]) << 16 |
+                               static_cast<size_t>(size_bytes[6]) << 8 |
+                               static_cast<size_t>(size_bytes[7]);
             std::cout<< "==== Server Thread "<< boost::this_thread::get_id()<< " Sock "<< ptrCurSock->native_handle() << " Shall have "<< recv_size << " B of data. " << std::endl;
             ptrSockStreamBuff->consume(sizeof(size_t));
             // 重新监听
             boost::asio::async_read(*ptrCurSock, *ptrSockStreamBuff, boost::asio::transfer_exactly(recv_size), boost::bind(
-                server_thread_recv_handler, ptrCurSock, ptrSockStreamBuff, false, boost::placeholders::_1
+                server_chat_handler, ptrCurSock, ptrSockStreamBuff, false, boost::placeholders::_1
             ));
         } else {
             // 处理数据
@@ -296,7 +356,7 @@ void server_thread_recv_handler(
     
             // 重新监听
             boost::asio::async_read(*ptrCurSock, *ptrSockStreamBuff, boost::asio::transfer_exactly(sizeof(size_t)), boost::bind(
-                server_thread_recv_handler, ptrCurSock, ptrSockStreamBuff, true, boost::placeholders::_1
+                server_chat_handler, ptrCurSock, ptrSockStreamBuff, true, boost::placeholders::_1
             ));
         }
     }
@@ -327,8 +387,7 @@ void server_thread_accept_handler(
     boost::asio::ip::tcp::acceptor& stAccepter,
     boost::shared_ptr<boost::asio::ip::tcp::socket>& ptrCurSock,
     const boost::system::error_code& error // Result of operation.
-    )
-{
+) {
     if (error)
     {
        std::cout<< "++++ Server Accept Failed: "<< error.message()<< std::endl;
@@ -358,8 +417,8 @@ void server_thread_accept_handler(
  
     // Step 5.2 设置Socket接收数据回调
     boost::shared_ptr<boost::asio::streambuf> ptrSockStreamBuff = g_stServerSockMap[ptrCurSock->native_handle()].second;
-    boost::asio::async_read(*ptrCurSock, *ptrSockStreamBuff, boost::asio::transfer_exactly(sizeof(size_t)), boost::bind(
-        server_thread_recv_handler, ptrCurSock, ptrSockStreamBuff, true, boost::placeholders::_1
+    boost::asio::async_read(*ptrCurSock, *ptrSockStreamBuff, boost::asio::transfer_exactly(9), boost::bind(
+        server_allocator, ptrCurSock, ptrSockStreamBuff, boost::placeholders::_1
     ));
  
     // Step 5.3 创建Socket, 接受新Socket
@@ -376,8 +435,7 @@ void server_thread_accept_handler(
  * 服务器工作线程
  * @param [in] stMainService 服务对象
  */
-void server_thread(boost::asio::io_context& stMainService)
-{
+void server_thread(boost::asio::io_context& stMainService) {
     std::cout<< "==== Server Thread "<< boost::this_thread::get_id()<< " Started"<< std::endl;
     stMainService.run(); // 这样，就加到线程池中去了
 }
@@ -386,8 +444,7 @@ void server_thread(boost::asio::io_context& stMainService)
  * 服务器主线程
  * @param [in] server_num 服务线程数
  */
-void server_main_thread(int server_num)
-{
+void server_main_thread(int server_num) {
     // Step 1. 创建服务对象
     static boost::asio::io_context stMainService;
  
@@ -431,11 +488,38 @@ void server_main_thread(int server_num)
         delete stls[i];
     }
 }
- 
- 
+
 void print_asio_info();
+
+const char user_key_registry_path[] = "data/user_registry.json";
+
+void init() {
+    std::string reg_string = read_file(user_key_registry_path);
+    json::dict reg_dict;
+    try{
+        reg_dict = json::dict(reg_string);
+    } catch (const std::exception &e) {
+        // do nothing (?
+    }
+    for(std::pair<json::string, json::basic_object*> key_pair : reg_dict.getItems())
+        if(key_pair.second->is_string()) 
+            user_key_registry[sha256::string_to_bytes(key_pair.first.getObject())] = sha256::from_hex(reinterpret_cast<json::string*>(key_pair.second)->getObject());
+}
+ 
+void destroy() {
+    std::cout << "Quiting..." << std::endl;
+    json::dict reg_dict;
+    std::map<json::string, json::basic_object*> tmp;
+    for(std::pair<std::vector<byte>, std::vector<byte>> key_pair : user_key_registry) 
+        tmp[json::string().setObject(sha256::bytes_to_string(key_pair.first))] = &(new json::string())->setObject(sha256::hex_of(key_pair.second));
+    reg_dict.setItems(tmp);
+    write_file(user_key_registry_path, reg_dict.serialize());
+    std::cout << "Quited!" << std::endl;
+}
  
 int main(int argc, char* argv[]) {
+    init();
+
     print_asio_info();
  
     g_iMaxClientNumber.store(0);
@@ -448,6 +532,8 @@ int main(int argc, char* argv[]) {
     std::cout<< "All done, max clients: "<< g_iMaxClientNumber.load()<< std::endl;
  
     print_asio_info();
+
+    destroy();
  
     return 0;
 }
